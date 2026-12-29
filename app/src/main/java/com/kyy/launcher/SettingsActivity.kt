@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -170,52 +171,24 @@ fun SettingsGroup(build: GroupBuilder.() -> Unit) {
     val g = GroupBuilder().apply(build)
     val k = prefs.corner / 100f
     val big = (28 * k).dp
-    val small = (6 * k).dp
-    if (glassUi()) {
-        // тема Liquid Glass: вся группа одной плашкой, строки разделены тонкой линией
-        // Матовая плашка поверх уже размытого фона: шейдерное стекло на высоких группах тянулось полосами и мешало читать
-        CompositionLocalProvider(LocalContentColor provides s.onSurface) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(big))
-                    .background(Color(0xFF12161D).copy(alpha = .72f))
-                    .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(big))
-            ) {
-                for (i in 0 until g.count) {
-                    val r = g.rowAt(i)
-                    val oc = r.onClick
-                    if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(Color.White.copy(alpha = .10f)))
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .then(if (oc != null) Modifier.clickable(onClick = oc) else Modifier)
-                            .padding(horizontal = 20.dp, vertical = 14.dp)
-                    ) { r.content(this) }
-                }
+    // Lumi: каждая строка — отдельная плитка с тонкой светлой кромкой
+    val glass = glassUi()
+    val shape = RoundedCornerShape(big)
+    CompositionLocalProvider(LocalContentColor provides s.onSurface) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (i in 0 until g.count) {
+                val r = g.rowAt(i)
+                val oc = r.onClick
+                Column(
+                    Modifier.fillMaxWidth().clip(shape)
+                        .background(if (glass) Color.White.copy(alpha = .09f) else s.surfaceContainer)
+                        .border(1.dp, Brush.verticalGradient(listOf(s.primary.copy(alpha = .45f), Color.White.copy(alpha = .06f))), shape)
+                        .then(if (oc != null) Modifier.clickable(onClick = oc) else Modifier)
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) { r.content(this) }
             }
         }
-        return
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (i in 0 until g.count) {
-            val r = g.rowAt(i)
-            val top = if (i == 0) big else small
-            val bottom = if (i == g.count - 1) big else small
-            val oc = r.onClick
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(top, top, bottom, bottom))
-                    .background(s.surfaceContainer)
-                    .then(if (oc != null) Modifier.clickable(onClick = oc) else Modifier)
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
-            ) { r.content(this) }
-        }
-    }
-}
-
-/** Пары «фон / содержимое» для цветных значков: 0 — основной, 1 — вторичный, 2 — третичный. */
-private fun toneColors(tone: Int, s: ColorScheme): Pair<Color, Color> = when (tone) {
-    1 -> s.secondaryContainer to s.onSecondaryContainer
-    2 -> s.tertiaryContainer to s.onTertiaryContainer
-    else -> s.primaryContainer to s.onPrimaryContainer
 }
 
 @Composable
@@ -532,11 +505,21 @@ fun SettingsScreen(a: SettingsActivity) {
             targetState = page,
             transitionSpec = {
                 val fwd = targetState != "main"
-                val dir = if (fwd) 1 else -1
-                val enter = slideInHorizontally(tween(380, easing = Motion.EmphasizedDecelerate)) { dir * it / 6 } +
-                    fadeIn(tween(260, delayMillis = 60))
-                val exit = slideOutHorizontally(tween(260, easing = Motion.EmphasizedAccelerate)) { -dir * it / 10 } +
-                    fadeOut(tween(140))
+                val k = 100f / prefs.settingsAnimSpeed.coerceIn(50, 200)
+                fun ms(v: Int) = if (prefs.animsEnabled) (v * k).toInt() else 0
+                val ease = Motion.EmphasizedDecelerate
+                val inFade = fadeIn(tween(ms(260), delayMillis = ms(60)))
+                val outFade = fadeOut(tween(ms(160)))
+                val enter = when (prefs.settingsAnim) {
+                    "slide" -> slideInHorizontally(tween(ms(400), easing = ease)) { if (fwd) it else -it / 4 } + inFade
+                    "fade" -> inFade
+                    else -> scaleIn(tween(ms(420), easing = ease), initialScale = if (fwd) .82f else 1.10f) + inFade
+                }
+                val exit = when (prefs.settingsAnim) {
+                    "slide" -> slideOutHorizontally(tween(ms(320), easing = ease)) { if (fwd) -it / 4 else it } + outFade
+                    "fade" -> outFade
+                    else -> scaleOut(tween(ms(260)), targetScale = if (fwd) 1.08f else .86f) + outFade
+                }
                 (enter togetherWith exit).using(SizeTransform(clip = false))
             },
             label = "page"
@@ -665,6 +648,7 @@ fun MainPage(a: SettingsActivity, go: (String) -> Unit) {
         }
     }
 
+    Column(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .8f, stiffness = 380f))) {
     if (open.isNotEmpty()) {
         Section(open)
         SettingsGroup {
@@ -695,6 +679,7 @@ fun MainPage(a: SettingsActivity, go: (String) -> Unit) {
                 }
             }
         }
+    }
     }
 
     Text(
@@ -992,6 +977,15 @@ fun AnimPage() {
         toggle("Анимации", prefs.animsEnabled, "Общий выключатель всех анимаций") { prefs.animsEnabled = it }
     }
     if (!prefs.animsEnabled) return
+    Section("Переходы в настройках")
+    SettingsGroup {
+        block("Стиль") {
+            ConnectedChoice(listOf("zoom" to "Приближение", "slide" to "Сдвиг", "fade" to "Плавно"), prefs.settingsAnim) { prefs.settingsAnim = it }
+        }
+        slider("Скорость переходов", "${prefs.settingsAnimSpeed}%", prefs.settingsAnimSpeed.toFloat(), 50f..200f) {
+            prefs.settingsAnimSpeed = (it / 5f).toInt() * 5
+        }
+    }
     Section("Открытие и закрытие приложений")
     SettingsGroup {
         toggle("Анимация открытия и закрытия", prefs.openAnim) { prefs.openAnim = it }

@@ -99,6 +99,8 @@ class Prefs(ctx: Context) {
     var previewUnlock by StateProp(sp, "previewUnlock", false)
     var animCornerAuto by StateProp(sp, "animCornerAuto", true) // углы окна анимации запуска как у экрана телефона
     var animCorner by StateProp(sp, "animCorner", 32)       // свои углы окна анимации запуска, dp (когда animCornerAuto выключен)
+    var settingsAnim by StateProp(sp, "settingsAnim", "zoom")
+    var settingsAnimSpeed by StateProp(sp, "settingsAnimSpeed", 100)
     var animSpeed by StateProp(sp, "animSpeed", 100)        // 50..200 %, скорость пружины Pixel-анимации
     var animIos by StateProp(sp, "animIos", false)           // анимация в стиле iOS 27 (искривление окна); выключено — обычная анимация Pixel
     var genieStrength by StateProp(sp, "genieStrength", 100)
