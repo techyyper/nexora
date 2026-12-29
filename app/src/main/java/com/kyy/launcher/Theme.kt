@@ -117,10 +117,12 @@ fun LauncherTheme(content: @Composable () -> Unit) {
     }
     val ctx = LocalContext.current
     val system = prefs.accent == "system"
+    val own = parseCustomColor(prefs.accent)
     val scheme = if (system && prefs.palette == "tonal" && prefs.contrast == 0 && Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     } else {
         val seed = if (system && Build.VERSION.SDK_INT >= 31) ctx.getColor(android.R.color.system_accent1_500)
+        else if (own != null) own or 0xFF000000.toInt()
         else if (prefs.accent == "lumi") 0xFFFFD66B.toInt() else (Palette[prefs.accent] ?: Palette.getValue("teal")).toInt()
         buildScheme(seed, dark, prefs.palette, prefs.contrast / 100.0)
     }

@@ -227,6 +227,11 @@ fun GlassPlate(
                     )
             )
         }
+        if (glass) Box(
+            Modifier.matchParentSize()
+                .background(Brush.verticalGradient(0f to Color.White.copy(.20f), .35f to Color.White.copy(.04f), 1f to Color.Transparent))
+                .border(.8.dp, Brush.verticalGradient(listOf(Color.White.copy(.65f), Color.White.copy(.10f), Color.White.copy(.28f))), shape)
+        )
         content()
     }
 }

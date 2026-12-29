@@ -106,6 +106,14 @@ object HomeMetrics {
         return WRect(16f + c * cellW, 12f + row * cellH, w * cellW, h * cellH)
     }
     fun rowsFor(page: Int) = if (page == 0) rows0 else rowsN
+    /** Прямоугольники виджетов на странице (dp): под ними значкам места нет. */
+    var widgetRects: (Int) -> List<WRect> = { emptyList() }
+    fun blocked(page: Int, col: Int, row: Int): Boolean {
+        if (cellW <= 0f || cellH <= 0f) return false
+        val cx = 16f + (col + .5f) * cellW
+        val cy = 12f + (row + .5f) * cellH
+        return widgetRects(page).any { cx > it.x && cx < it.x + it.w && cy > it.y && cy < it.y + it.h }
+    }
     /** Страницы виджетов (id -> страница): нужны, чтобы пустые страницы убирались, а страницы только с виджетами оставались. */
     var widgetPages: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Int>? = null
     var onWidgetPagesChanged: (() -> Unit)? = null
@@ -150,7 +158,7 @@ fun List<HomeItem>.firstFree(
         for (r in 0..(rowsFor(p) - h)) {
             for (c in 0..(cols - w)) {
                 var ok = true
-                for (dr in 0 until h) for (dc in 0 until w) if (occupant(p, c + dc, r + dr, except) != null) ok = false
+                for (dr in 0 until h) for (dc in 0 until w) if (occupant(p, c + dc, r + dr, except) != null || HomeMetrics.blocked(p, c + dc, r + dr)) ok = false
                 if (ok) return Triple(p, c, r)
             }
         }
@@ -260,7 +268,8 @@ fun List<HomeItem>.normalized(cols: Int, rowsFor: (Int) -> Int = { HomeMetrics.r
     for (item in this) {
         val w = item.w.coerceAtMost(cols)
         val h = item.h.coerceAtMost(rowsFor(item.page))
-        if (!item.free && (item.col + w > cols || item.row + h > rowsFor(item.page))) {
+        val underWidget = (0 until w).any { dc -> (0 until h).any { dr -> HomeMetrics.blocked(item.page, item.col + dc, item.row + dr) } }
+        if (!item.free && (underWidget || item.col + w > cols || item.row + h > rowsFor(item.page))) {
             val rest = res.filter { it.pkg != item.pkg }
             val t = rest.firstFree(cols, null, w, h, rowsFor)
             res = rest + item.copy(page = t.first, col = t.second, row = t.third, w = w, h = h)
@@ -367,7 +376,12 @@ fun HomePage(
         }
     }
     // То, что видно на экране: сохранённая раскладка, подогнанная под текущий размер. В настройки это не пишется.
-    val items = remember(stored, box, cols, rows0, rowsN) {
+    HomeMetrics.widgetRects = { page ->
+        a.widgets.toList().filter { (a.widgetPage[it] ?: 0) == page && (it < 0 || a.wm.getAppWidgetInfo(it) != null) }
+            .mapNotNull { id -> a.rects[id]?.let { if (prefs.widgetSnap) HomeMetrics.snapped(it, page) else it } }
+    }
+    val widgetKey = a.widgets.toList().map { Triple(it, a.widgetPage[it], a.rects[it]) }
+    val items = remember(stored, box, cols, rows0, rowsN, widgetKey, HomeMetrics.cellW, HomeMetrics.cellH) {
         if (box.height <= 0) stored
         else stored.normalized(cols) { if (it == 0) rows0 else rowsN }
     }

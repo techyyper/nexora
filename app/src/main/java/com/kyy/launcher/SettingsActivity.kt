@@ -576,7 +576,7 @@ fun AboutPage() {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.ic_launcher), "Lumi", Modifier.size(132.dp))
+        Image(painterResource(R.drawable.lumi_art), "Lumi", Modifier.size(132.dp).clip(RoundedCornerShape(32.dp)))
         Spacer(Modifier.height(20.dp))
         Text("Lumi Launcher", style = MaterialTheme.typography.headlineMedium, color = s.onSurface, fontWeight = FontWeight.Bold)
         Text(version ?: "", style = MaterialTheme.typography.bodyLarge, color = s.primary)
@@ -797,7 +797,13 @@ fun ColorsPage() {
             ConnectedChoice(listOf("system" to "Системная", "light" to "Светлая", "dark" to "Тёмная"), prefs.themeMode) { prefs.themeMode = it }
         }
         block("Акцентный цвет") {
-            ColorDots(prefs.accent, "system", "Material You") { prefs.accent = it }
+            var pickAccent by remember { mutableStateOf(false) }
+            ColorDots(prefs.accent, "system", "Material You", onCustom = { pickAccent = true }) { prefs.accent = it }
+            if (pickAccent) ColorPickerDialog(
+                initial = parseCustomColor(prefs.accent) ?: 0xFF8B3DFF.toInt(),
+                onDismiss = { pickAccent = false },
+                onPick = { prefs.accent = customColorString(it); pickAccent = false }
+            )
         }
     }
     Section("Палитра")

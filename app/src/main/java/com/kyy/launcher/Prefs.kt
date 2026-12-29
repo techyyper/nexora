@@ -53,7 +53,7 @@ class StateProp<T : Any>(
 
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE)
-    var uiStyle by StateProp(sp, "uiStyle", "material")       // material: можно смешивать с Liquid Glass; glass: весь интерфейс в стекле
+    var uiStyle by StateProp(sp, "uiStyle", "glass")       // material: можно смешивать с Liquid Glass; glass: весь интерфейс в стекле
     var themeMode by StateProp(sp, "themeMode", "dark")   // system/light/dark
     var accent by StateProp(sp, "accent", "lumi")         // system или имя из Palette
     var palette by StateProp(sp, "palette", "tonal")        // стиль палитры Material You
@@ -91,7 +91,7 @@ class Prefs(ctx: Context) {
     var animBlur by StateProp(sp, "animBlur", false)           // размытие фона во время анимации запуска (Android 12+)
     var animsEnabled by StateProp(sp, "animsEnabled", true) // общий выключатель всех анимаций
     var openAnim by StateProp(sp, "openAnim", true)
-    var widgetSnap by StateProp(sp, "widgetSnap", false)     // виджеты двигаются и растягиваются по клеткам сетки
+    var widgetSnap by StateProp(sp, "widgetSnap", true)     // виджеты двигаются и растягиваются по клеткам сетки
     var pendingWidget by StateProp(sp, "pendingWidget", -1, true)   // виджет, который сейчас добавляется
     var animWallZoom by StateProp(sp, "animWallZoom", true)   // обои отъезжают, пока открывается приложение
     var animRecede by StateProp(sp, "animRecede", true)       // значки отдаляются под окном приложения
@@ -115,9 +115,9 @@ class Prefs(ctx: Context) {
     // единые настройки стекла (док, папки, поиск, меню, всплывающие окна)
     var glassPicBlur by StateProp(sp, "glassPicBlur", 0)      // размытие выбранной картинки стекла, 0..100
     var glassPicDim by StateProp(sp, "glassPicDim", 0)        // затемнение выбранной картинки стекла, 0..100
-    var glassTransp by StateProp(sp, "glassTransp", 70)       // 0..100 %, 100 = чистое стекло
-    var glassEdge by StateProp(sp, "glassEdge", 60)           // размытие у краёв, 0..100
-    var glassBend by StateProp(sp, "glassBend", 60)           // деформация (изгиб) у краёв, 0..100
+    var glassTransp by StateProp(sp, "glassTransp", 55)       // 0..100 %, 100 = чистое стекло
+    var glassEdge by StateProp(sp, "glassEdge", 40)           // размытие у краёв, 0..100
+    var glassBend by StateProp(sp, "glassBend", 25)           // деформация (изгиб) у краёв, 0..100
     var glassRefractOn by StateProp(sp, "glassRefractOn", false) // отдельный тумблер: радужная рефракция
     var glassRefract by StateProp(sp, "glassRefract", 70)     // сила рефракции, 0..150
     var iconGlassOn by StateProp(sp, "iconGlassOn", false)     // жидкие иконки: каждая иконка — стеклянная плитка, подстроенная под картинку стекла
