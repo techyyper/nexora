@@ -571,10 +571,15 @@ fun AboutPage() {
         Text("Lumi Launcher", style = MaterialTheme.typography.headlineMedium, color = s.onSurface, fontWeight = FontWeight.Bold)
         Text(version ?: "", style = MaterialTheme.typography.bodyLarge, color = s.primary)
     }
+    var taps by remember { mutableStateOf(0) }
+    var egg by remember { mutableStateOf(false) }
+    if (egg) EggVideo { egg = false }
     SettingsGroup {
         item {
+            Column(Modifier.fillMaxWidth().clickable { if (++taps >= 10) { taps = 0; egg = true } }) {
             Text("Владелец", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
             Text("HyperTech", style = MaterialTheme.typography.titleLarge, color = s.primary, fontWeight = FontWeight.Bold)
+            }
         }
         item {
             Text("Вдохновитель", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
@@ -1445,4 +1450,27 @@ fun ClockFontPicker() {
         }
     }
     TonalAction("Свой шрифт для часов (TTF, OTF)") { picker.launch(arrayOf("*/*")) }
+}
+
+/** Пасхалка: 10 нажатий на «Владелец». Видео играет со звуком и закрывается само. */
+@Composable
+private fun EggVideo(onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { c ->
+                    android.widget.VideoView(c).apply {
+                        setVideoURI(android.net.Uri.parse("android.resource://${c.packageName}/${R.raw.egg}"))
+                        setOnCompletionListener { onClose() }
+                        setOnErrorListener { _, _, _ -> onClose(); true }
+                        start()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }

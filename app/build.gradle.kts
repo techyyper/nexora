@@ -10,8 +10,8 @@ android {
         applicationId = "com.hypertech.lumi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 42
-        versionName = "1.1.2-beta"
+        versionCode = 43
+        versionName = "1.1.3-beta"
     }
     // Подпись: если в окружении есть ключ (секреты GitHub, пароль один на хранилище и ключ) — подписываем им, иначе отладочным ключом.
     val ksPath = System.getenv("KEYSTORE_FILE")
