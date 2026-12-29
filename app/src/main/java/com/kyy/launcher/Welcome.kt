@@ -100,118 +100,32 @@ private fun DrawScope.drawBlob(
     withTransform({ rotate(rotation, center) }) { drawPath(path, color) }
 }
 
-/** Шаг 1: плывущие фигуры, меняющие цвет, и «привет» на разных языках. */
+/** Шаг 1: огонёк Lumi и приветствие. */
 @Composable
 private fun GreetingStep(onDone: () -> Unit) {
     val sc = MaterialTheme.colorScheme
-    val blobColors = listOf(sc.primaryContainer, sc.tertiaryContainer, sc.secondaryContainer)
-    val shapes = remember { blobShapes() }
-    val morphs = remember { shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) } }
-
-    var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) {
-            withFrameNanos { n ->
-                if (last != 0L) time += (n - last) / 1_000_000_000f
-                last = n
-            }
-        }
-    }
-    val idx by remember { derivedStateOf { (time / 3.2f).toInt() % Greetings.size } }
-
-    Box(
+    Column(
         Modifier.fillMaxSize().background(sc.surface)
-            .pointerInput(Unit) { detectTapGestures { } }   // не пропускаем касания на рабочий стол под приветствием
+            .pointerInput(Unit) { detectTapGestures { } }
+            .systemBarsPadding().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Фигуры целиком помещаются в экран: центр всегда отступает от краёв на радиус плюс запас на дрейф
-        Canvas(Modifier.fillMaxSize()) {
-            val t = time
-            val w = size.width
-            val h = size.height
-            fun cx(frac: Float, r: Float, drift: Float): Float =
-                (w * frac + w * drift).coerceIn(r + w * 0.02f, w - r - w * 0.02f)
-            val r1 = w * 0.17f
-            val r2 = w * 0.36f
-            val r3 = w * 0.10f
-            drawBlob(
-                morphs, blobColors, t, 0,
-                Offset(cx(0.70f, r1, 0.04f * sin(t * 0.35f)), h * (0.13f + 0.015f * cos(t * 0.5f))),
-                r1, t * 6f
-            )
-            drawBlob(
-                morphs, blobColors, t, 3,
-                Offset(cx(0.50f, r2, 0.03f * cos(t * 0.3f)), h * (0.68f + 0.015f * sin(t * 0.4f))),
-                r2, -t * 4f
-            )
-            drawBlob(
-                morphs, blobColors, t, 6,
-                Offset(cx(0.20f, r3, 0.03f * sin(t * 0.45f)), h * (0.30f + 0.015f * cos(t * 0.35f))),
-                r3, t * 9f
-            )
+        Spacer(Modifier.weight(1f))
+        Canvas(Modifier.size(200.dp)) {
+            drawCircle(sc.primary.copy(alpha = .10f), size.minDimension / 2)
+            drawCircle(sc.primary.copy(alpha = .25f), size.minDimension / 3)
+            drawCircle(sc.primary, size.minDimension / 6)
         }
-
-        // название сверху
-        Row(
-            Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Lumi Launcher", color = sc.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "beta", color = sc.onSecondaryContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(CircleShape).background(sc.secondaryContainer)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
-
-        Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(top = 96.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Фиксированная область: слова разных письменностей не двигают друг друга и не прыгают по высоте
-            Crossfade(
-                targetState = idx,
-                modifier = Modifier.fillMaxWidth().height(100.dp),
-                animationSpec = tween(900),
-                label = "hello"
-            ) { i ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        Greetings[i], color = sc.onSurface, fontSize = 64.sp, lineHeight = 72.sp,
-                        fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1
-                    )
-                }
-            }
-        }
-
-        Text(
-            "Привет! Это бета-версия, поэтому здесь могут быть баги",
-            color = sc.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding()
-                .padding(start = 32.dp, end = 32.dp, bottom = 112.dp)
-        )
-
-        // Невидимый прогрев: все надписи раскладываются заранее, чтобы системные шрифты
-        // для китайского, арабского и др. не подгружались прямо во время анимации
-        Column(Modifier.requiredSize(1.dp).graphicsLayer { alpha = 0f }) {
-            Greetings.forEach { Text(it, fontSize = 64.sp, lineHeight = 72.sp, maxLines = 1) }
-        }
-
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().systemBarsPadding().padding(bottom = 28.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier.fillMaxWidth(0.72f).height(60.dp).clip(CircleShape).background(sc.primary)
-                    .clickable { onDone() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Далее", Modifier.size(28.dp), tint = sc.onPrimary)
-            }
-        }
+        Spacer(Modifier.height(32.dp))
+        Text("Привет! Это Lumi", style = MaterialTheme.typography.headlineMedium, color = sc.onSurface, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Это бета-версия, поэтому здесь могут быть баги", style = MaterialTheme.typography.bodyLarge,
+            color = sc.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(20.dp)).background(sc.primary).clickable { onDone() },
+            contentAlignment = Alignment.Center
+        ) { Text("Начать", color = sc.onPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
     }
 }
 

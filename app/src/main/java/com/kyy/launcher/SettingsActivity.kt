@@ -464,15 +464,17 @@ fun PageScaffold(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val s = MaterialTheme.colorScheme
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val behavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = if (glassUi()) Color.Transparent else s.background,
         topBar = {
-            LargeTopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = s.onSurface)
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(s.primary))
+                        Spacer(Modifier.width(8.dp))
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = s.onSurface, fontWeight = FontWeight.Bold)
                         if (badge) {
                             Spacer(Modifier.width(10.dp))
                             BetaBadge()
@@ -487,7 +489,7 @@ fun PageScaffold(
                         ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад", tint = s.onPrimaryContainer) }
                     }
                 },
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = if (glassUi()) Color.Transparent else s.background,
                     scrolledContainerColor = if (glassUi()) Color.Black.copy(alpha = .35f) else s.background
                 ),
@@ -573,34 +575,24 @@ fun AboutPage() {
     val version = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null }
     }
-    // пасхалка: много быстрых нажатий по баннеру открывают фото кошки
-    var taps by remember { mutableIntStateOf(0) }
-    var lastTap by remember { mutableLongStateOf(0L) }
-    var cat by remember { mutableStateOf(false) }
-    if (cat) CatDialog { cat = false }
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AboutBanner(version) {
-            val now = System.currentTimeMillis()
-            taps = if (now - lastTap > 1200L) 1 else taps + 1
-            lastTap = now
-            if (taps >= 10) { taps = 0; cat = true }
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(R.drawable.ic_launcher), "Lumi", Modifier.size(132.dp))
         Spacer(Modifier.height(20.dp))
+        Text("Lumi Launcher", style = MaterialTheme.typography.headlineMedium, color = s.onSurface, fontWeight = FontWeight.Bold)
+        Text(version ?: "", style = MaterialTheme.typography.bodyLarge, color = s.primary)
     }
     SettingsGroup {
         item {
-            Text("Лаунчер находится в бете", style = MaterialTheme.typography.titleMedium, color = s.onSurface)
-            Text("Что-то может работать нестабильно", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
+            Text("Владелец", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
+            Text("HyperTech", style = MaterialTheme.typography.titleLarge, color = s.primary, fontWeight = FontWeight.Bold)
         }
         item {
-            Text("Автор", style = MaterialTheme.typography.titleMedium, color = s.onSurface)
-            Text("@kyyrick", style = MaterialTheme.typography.bodyMedium, color = s.primary, fontWeight = FontWeight.Bold)
+            Text("Вдохновитель", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
+            Text("KyyrickTech", style = MaterialTheme.typography.titleLarge, color = s.onSurface, fontWeight = FontWeight.Bold)
         }
         item {
-            Text(
-                "Лаунчер не является копией лаунчера от m3 boss",
-                style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant
-            )
+            Text("Это бета-версия, поэтому здесь могут быть баги", style = MaterialTheme.typography.bodyMedium, color = s.onSurface)
+            Text("Основан на коде Material Launcher (лицензия MIT)", style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
         }
     }
 }

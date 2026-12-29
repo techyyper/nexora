@@ -10,8 +10,8 @@ android {
         applicationId = "com.kyy.launcher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "5.8"
+        versionCode = 35
+        versionName = "0.1.1-beta"
     }
     // Подпись: если в окружении есть ключ (секреты GitHub, пароль один на хранилище и ключ) — подписываем им, иначе отладочным ключом.
     val ksPath = System.getenv("KEYSTORE_FILE")
