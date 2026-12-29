@@ -10,7 +10,7 @@ android {
         applicationId = "com.hypertech.lumi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 41
+        versionCode = 42
         versionName = "1.1.2-beta"
     }
     // Подпись: если в окружении есть ключ (секреты GitHub, пароль один на хранилище и ключ) — подписываем им, иначе отладочным ключом.

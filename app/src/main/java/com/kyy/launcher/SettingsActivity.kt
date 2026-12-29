@@ -191,6 +191,13 @@ fun SettingsGroup(build: GroupBuilder.() -> Unit) {
     }
 }
 
+/** Пары «фон / содержимое» для цветных значков: 0 — основной, 1 — вторичный, 2 — третичный. */
+private fun toneColors(tone: Int, s: ColorScheme): Pair<Color, Color> = when (tone) {
+    1 -> s.secondaryContainer to s.onSecondaryContainer
+    2 -> s.tertiaryContainer to s.onTertiaryContainer
+    else -> s.primaryContainer to s.onPrimaryContainer
+}
+
 @Composable
 private fun NavContent(icon: ImageVector?, glyph: String?, shape: String, tone: Int, title: String, sub: String) {
     val s = MaterialTheme.colorScheme
