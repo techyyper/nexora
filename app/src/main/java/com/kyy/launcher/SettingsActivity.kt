@@ -72,14 +72,24 @@ import kotlinx.coroutines.withContext
 
 class SettingsActivity : ComponentActivity() {
     val tick = mutableIntStateOf(0)
+    private val locked = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         edgeToEdgeTransparent()
-        setContent { LauncherTheme { SettingsScreen(this) } }
+        locked.value = Pin.isSet(this)
+        setContent {
+            LauncherTheme {
+                Box(Modifier.fillMaxSize()) {
+                    SettingsScreen(this@SettingsActivity)
+                    PinGate(locked.value, { locked.value = false }, { finish() })
+                }
+            }
+        }
     }
 
     override fun onResume() { super.onResume(); tick.intValue++ }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) locked.value = Pin.isSet(this) }
 }
 
 fun isDefaultLauncher(a: Activity): Boolean {
@@ -193,9 +203,9 @@ fun SettingsGroup(build: GroupBuilder.() -> Unit) {
 
 /** Пары «фон / содержимое» для цветных значков: 0 — основной, 1 — вторичный, 2 — третичный. */
 private fun toneColors(tone: Int, s: ColorScheme): Pair<Color, Color> = when (tone) {
-    1 -> s.secondaryContainer to s.onSecondaryContainer
-    2 -> s.tertiaryContainer to s.onTertiaryContainer
-    else -> s.primaryContainer to s.onPrimaryContainer
+    1 -> Color(0xFF8B5CF6) to Color.White
+    2 -> Color(0xFF14B8A6) to Color.White
+    else -> Color(0xFF3B82F6) to Color.White
 }
 
 @Composable
@@ -204,7 +214,7 @@ private fun NavContent(icon: ImageVector?, glyph: String?, shape: String, tone: 
     val (bg, fg) = toneColors(tone, s)
     Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(52.dp).clip(shapeOf(shape)).background(bg),
+            Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(bg),
             contentAlignment = Alignment.Center
         ) {
             if (icon != null) Icon(icon, null, tint = fg)
@@ -558,39 +568,6 @@ fun SettingsScreen(a: SettingsActivity) {
 
 // ---------- страницы ----------
 
-@Composable
-fun AboutPage() {
-    val s = MaterialTheme.colorScheme
-    val ctx = LocalContext.current
-    val version = remember {
-        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (e: Exception) { null }
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.lumi_art), "Lumi", Modifier.size(132.dp).clip(RoundedCornerShape(32.dp)))
-        Spacer(Modifier.height(20.dp))
-        Text("Lumi Launcher", style = MaterialTheme.typography.headlineMedium, color = s.onSurface, fontWeight = FontWeight.Bold)
-        Text(version ?: "", style = MaterialTheme.typography.bodyLarge, color = s.primary)
-    }
-    var taps by remember { mutableStateOf(0) }
-    var egg by remember { mutableStateOf(false) }
-    if (egg) EggVideo { egg = false }
-    SettingsGroup {
-        item {
-            Column(Modifier.fillMaxWidth().clickable { if (++taps >= 10) { taps = 0; egg = true } }) {
-            Text("Владелец", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
-            Text("HyperTech", style = MaterialTheme.typography.titleLarge, color = s.primary, fontWeight = FontWeight.Bold)
-            }
-        }
-        item {
-            Text("Вдохновитель", style = MaterialTheme.typography.bodyMedium, color = s.onSurfaceVariant)
-            Text("KyyrickTech", style = MaterialTheme.typography.titleLarge, color = s.onSurface, fontWeight = FontWeight.Bold)
-        }
-        item {
-            Text("Это бета-версия, поэтому здесь могут быть баги", style = MaterialTheme.typography.bodyMedium, color = s.onSurface)
-            Text("Основан на коде Material Launcher (лицензия MIT)", style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
-        }
-    }
-}
 
 /** Фото кошки из пасхалки: на весь экран, закрывается крестиком или нажатием мимо картинки. */
 @Composable
@@ -627,6 +604,12 @@ fun MainPage(a: SettingsActivity, go: (String) -> Unit) {
     }
 
     var open by rememberSaveable { mutableStateOf("") }
+    var pinOn by remember { mutableStateOf(Pin.isSet(a)) }
+    var pinSetup by remember { mutableStateOf(false) }
+    if (pinSetup) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { pinSetup = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) { PinPad("Новый код из 6 цифр", create = true) { pinOn = true; pinSetup = false } }
 
     SettingsPreview()
 
@@ -682,6 +665,9 @@ fun MainPage(a: SettingsActivity, go: (String) -> Unit) {
                     nav(Icons.Rounded.Lock, null, "circle", 1, "Экран блокировки", "Часы и кнопки") { go("lock") }
                 }
                 else -> {
+                    action(if (pinOn) "Отключить пин-код" else "Включить пин-код", "Защищает настройки лаунчера") {
+                        if (pinOn) { Pin.clear(a); pinOn = false } else pinSetup = true
+                    }
                     nav(null, "П", "circle", 0, "Копии и сброс", "Профили, экспорт, импорт") { go("profiles") }
                     action("Пройти заставку заново", "Приветствие и выбор приложений") {
                         prefs.welcomeDone = false
@@ -727,6 +713,15 @@ fun GlassPage() {
     if (glassUi() || prefs.folderGlass || prefs.dockGlass) {
         Section("Liquid Glass")
         SettingsGroup {
+            block("Вид") {
+                ConnectedChoice(listOf("glass" to "Стекло", "blur" to "Размытие"), if (prefs.glassRefractOn) "glass" else "blur") {
+                    val glass = it == "glass"
+                    prefs.glassRefractOn = glass
+                    prefs.glassTransp = if (glass) 70 else 45
+                    prefs.glassBend = if (glass) 45 else 0
+                    prefs.glassEdge = if (glass) 55 else 90
+                }
+            }
             slider("Прозрачность", "${prefs.glassTransp}%", prefs.glassTransp.toFloat(), 0f..100f) { prefs.glassTransp = it.toInt() }
             slider("Деформация краёв", "${prefs.glassBend}%", prefs.glassBend.toFloat(), 0f..100f) { prefs.glassBend = it.toInt() }
             slider("Размытие краёв", "${prefs.glassEdge}%", prefs.glassEdge.toFloat(), 0f..100f) { prefs.glassEdge = it.toInt() }
@@ -1454,7 +1449,7 @@ fun ClockFontPicker() {
 
 /** Пасхалка: 10 нажатий на «Владелец». Видео играет со звуком и закрывается само. */
 @Composable
-private fun EggVideo(onClose: () -> Unit) {
+fun EggVideo(onClose: () -> Unit) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)

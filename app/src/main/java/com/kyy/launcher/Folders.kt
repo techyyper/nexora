@@ -230,7 +230,8 @@ fun GlassPlate(
         if (glass) Box(
             Modifier.matchParentSize()
                 .background(Brush.verticalGradient(0f to Color.White.copy(.20f), .35f to Color.White.copy(.04f), 1f to Color.Transparent))
-                .border(.8.dp, Brush.verticalGradient(listOf(Color.White.copy(.65f), Color.White.copy(.10f), Color.White.copy(.28f))), shape)
+                .background(Brush.verticalGradient(0f to Color.Transparent, .65f to Color.Transparent, 1f to MaterialTheme.colorScheme.primary.copy(.22f)))
+                .border(1.2.dp, Brush.linearGradient(listOf(Color.White.copy(.75f), MaterialTheme.colorScheme.primary.copy(.55f), Color.White.copy(.08f), MaterialTheme.colorScheme.primary.copy(.70f))), shape)
         )
         content()
     }
@@ -399,26 +400,29 @@ fun SizePicker(item: HomeItem, title: String, onSize: (Int, Int) -> Unit, divide
         title, color = s.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 8.dp)
     )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2).forEach { (w, h) ->
-            val sel = item.w == w && item.h == h
-            Column(
-                Modifier.weight(1f).height(64.dp).clip(rc(16))
-                    .background(if (sel) s.primaryContainer else s.surfaceContainerHighest)
-                    .clickable { dismiss(); onSize(w, h) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    Modifier.size((w * 12 + (w - 1) * 3).dp, (h * 12 + (h - 1) * 3).dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(if (sel) s.primary else s.onSurfaceVariant)
-                )
-                Text(
-                    "$w×$h", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    color = if (sel) s.onPrimaryContainer else s.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+    listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2, 3 to 2, 4 to 2, 3 to 3, 4 to 4).chunked(4).forEach { row ->
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (w, h) ->
+                val sel = item.w == w && item.h == h
+                Column(
+                    Modifier.weight(1f).height(64.dp).clip(rc(16))
+                        .background(if (sel) s.primaryContainer else s.surfaceContainerHighest)
+                        .clickable { dismiss(); onSize(w, h) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        Modifier.size((w * 8 + (w - 1) * 2).dp, (h * 8 + (h - 1) * 2).dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (sel) s.primary else s.onSurfaceVariant)
+                    )
+                    Text(
+                        "$w×$h", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        color = if (sel) s.onPrimaryContainer else s.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
         }
     }

@@ -116,8 +116,13 @@ fun Drawer(
         }
     }
     // Один общий список без разделов: порядок по буквам, внутри буквы сохраняется свой порядок иконок. При поиске: просто найденное.
-    val list = remember(filtered, headers, ordered) {
-        if (headers) ordered.sortedBy { rank(letterOf(it.label)) } else filtered
+    var category by remember { mutableStateOf("Все") }
+    val catCtx = androidx.compose.ui.platform.LocalContext.current
+    val cats = remember(apps) { apps.associate { it.pkg to appCategory(catCtx, it.pkg) } }
+    val catNames = remember(cats) { listOf("Все") + cats.values.distinct().sorted() }
+    val list = remember(filtered, headers, ordered, category, cats) {
+        if (headers) ordered.filter { category == "Все" || cats[it.pkg] == category }.sortedBy { rank(letterOf(it.label)) }
+        else filtered
     }
     val letterByPkg = remember(apps) { apps.associate { it.pkg to letterOf(it.label) } }
     drag.same = { x, y -> letterByPkg[x] == letterByPkg[y] }
@@ -166,6 +171,21 @@ fun Drawer(
                             Modifier.size(52.dp).clip(shapeOf("cookie")).background(s.primary),
                             contentAlignment = Alignment.Center
                         ) { Text("${apps.size}", fontWeight = FontWeight.Bold, color = s.onPrimary, fontSize = 16.sp) }
+                    }
+                }
+                if (headers && catNames.size > 2) androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(catNames.size) { n ->
+                        val name = catNames[n]
+                        val on = name == category
+                        androidx.compose.material3.Text(
+                            name, color = if (on) MaterialTheme.colorScheme.onPrimary else Color.White,
+                            modifier = Modifier
+                                .background(if (on) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = .14f), androidx.compose.foundation.shape.CircleShape)
+                                .clickable { category = name }.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
                     }
                 }
                 LazyColumn(
@@ -467,3 +487,16 @@ private fun WidgetCard(a: MainActivity, p: android.appwidget.AppWidgetProviderIn
         Text("$appLabel · $cells", fontSize = 12.sp, color = s.onSurfaceVariant)
     }
 }
+
+private fun appCategory(c: android.content.Context, key: String): String = try {
+    when (c.packageManager.getApplicationInfo(key.substringBefore('/').substringBefore('#'), 0).category) {
+        android.content.pm.ApplicationInfo.CATEGORY_GAME -> "Игры"
+        android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> "Общение"
+        android.content.pm.ApplicationInfo.CATEGORY_AUDIO, android.content.pm.ApplicationInfo.CATEGORY_VIDEO,
+        android.content.pm.ApplicationInfo.CATEGORY_IMAGE -> "Медиа"
+        android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Работа"
+        android.content.pm.ApplicationInfo.CATEGORY_MAPS -> "Карты"
+        android.content.pm.ApplicationInfo.CATEGORY_NEWS -> "Новости"
+        else -> "Другое"
+    }
+} catch (_: Exception) { "Другое" }

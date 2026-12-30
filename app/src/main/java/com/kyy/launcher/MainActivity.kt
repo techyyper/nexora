@@ -1,5 +1,6 @@
 package com.kyy.launcher
 
+import androidx.compose.ui.draw.drawBehind
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.KeyguardManager
@@ -902,6 +903,7 @@ fun Home(a: MainActivity) {
                 }
             }
           ) {
+            val glow = MaterialTheme.colorScheme.primary
             Column(
                 Modifier
                     .fillMaxSize()
@@ -929,6 +931,11 @@ fun Home(a: MainActivity) {
                         onUp = { if (a.editWidget.intValue == NO_WIDGET && !diy && prefs.drawerEnabled) drawer = true },
                         onPinch = { if (a.editWidget.intValue == NO_WIDGET) popup = Offset(-1f, -1f) }
                     )
+                    // мягкое свечение снизу в акцентном цвете
+                    .drawBehind {
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.Transparent, .68f to Color.Transparent, 1f to glow.copy(alpha = .34f)))
+                    }
                     .systemBarsPadding()
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { HomePage(a, apps, menuFor, diy, { openFolder = it }) { diy = false } }

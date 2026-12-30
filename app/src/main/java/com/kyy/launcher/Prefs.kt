@@ -62,7 +62,7 @@ class Prefs(ctx: Context) {
     var font by StateProp(sp, "font", "rounded")            // system/rounded/serif/mono или custom:файл.ttf
     var weightBoost by StateProp(sp, "weightBoost", 100)    // 0/100/200
     var iconMode by StateProp(sp, "iconMode", "original")     // original/themed
-    var iconShape by StateProp(sp, "iconShape", "circle")
+    var iconShape by StateProp(sp, "iconShape", "squircle")
     var squareCorner by StateProp(sp, "squareCorner", 8)    // скругление углов квадратной иконки, 0..50 % стороны
     var customShape by StateProp(sp, "customShape", "")     // нарисованная форма иконки: x,y;x,y;... (‰ стороны), см. CustomShape.kt
     var duoMode by StateProp(sp, "duoMode", "off")          // двухцветная палитра: off / same (у всех одинаково) / mix (часть иконок наоборот)
@@ -117,9 +117,9 @@ class Prefs(ctx: Context) {
     // единые настройки стекла (док, папки, поиск, меню, всплывающие окна)
     var glassPicBlur by StateProp(sp, "glassPicBlur", 0)      // размытие выбранной картинки стекла, 0..100
     var glassPicDim by StateProp(sp, "glassPicDim", 0)        // затемнение выбранной картинки стекла, 0..100
-    var glassTransp by StateProp(sp, "glassTransp", 55)       // 0..100 %, 100 = чистое стекло
-    var glassEdge by StateProp(sp, "glassEdge", 40)           // размытие у краёв, 0..100
-    var glassBend by StateProp(sp, "glassBend", 25)           // деформация (изгиб) у краёв, 0..100
+    var glassTransp by StateProp(sp, "glassTransp", 70)       // 0..100 %, 100 = чистое стекло
+    var glassEdge by StateProp(sp, "glassEdge", 55)           // размытие у краёв, 0..100
+    var glassBend by StateProp(sp, "glassBend", 45)           // деформация (изгиб) у краёв, 0..100
     var glassRefractOn by StateProp(sp, "glassRefractOn", false) // отдельный тумблер: радужная рефракция
     var glassRefract by StateProp(sp, "glassRefract", 70)     // сила рефракции, 0..150
     var iconGlassOn by StateProp(sp, "iconGlassOn", false)     // жидкие иконки: каждая иконка — стеклянная плитка, подстроенная под картинку стекла
@@ -207,15 +207,15 @@ class Prefs(ctx: Context) {
     var qsbId by StateProp(sp, "qsbId", -1)
     var qsbAsked by StateProp(sp, "qsbAsked", false)
     var pageEffect by StateProp(sp, "pageEffect", "none")      // эффект листания страниц: none/cube/carousel/fade/zoom/flip
-    var qsbStyle by StateProp(sp, "qsbStyle", "google")        // google — настоящий виджет Google, custom — своя строка поиска, которую можно настроить
+    var qsbStyle by StateProp(sp, "qsbStyle", "custom")        // google — настоящий виджет Google, custom — своя строка поиска, которую можно настроить
     var qsbPlate by StateProp(sp, "qsbPlate", "solid")         // фон своей строки: solid / glass (Liquid Glass)
     var qsbTransp by StateProp(sp, "qsbTransp", 0)             // прозрачность, 0..100 % (у виджета Google — прозрачность всего виджета)
     var qsbBlur by StateProp(sp, "qsbBlur", 60)                // размытие обоев под прозрачной строкой, 0..100 %
-    var qsbColor by StateProp(sp, "qsbColor", "auto")          // цвет своей строки: auto, имя из Palette, mono_*, hue:0..360
+    var qsbColor by StateProp(sp, "qsbColor", "lumi")          // цвет своей строки: auto, имя из Palette, mono_*, hue:0..360
 }
 
 val Palette: Map<String, Long> = linkedMapOf(
-    "lumi" to 0xFFFFD66B,
+    "lumi" to 0xFFA77BFF,
     "blue" to 0xFF4285F4,
     "red" to 0xFFEA4335,
     "green" to 0xFF34A853,

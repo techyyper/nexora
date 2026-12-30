@@ -1,6 +1,11 @@
 package com.kyy.launcher
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -127,8 +132,8 @@ fun parseHome(s: String): List<HomeItem> = s.split(";").mapNotNull { e ->
     val row = p[3].toIntOrNull() ?: return@mapNotNull null
     val fx = p[4].toIntOrNull() ?: -1
     val fy = p[5].toIntOrNull() ?: -1
-    val w = (p.getOrNull(6)?.toIntOrNull() ?: 1).coerceIn(1, 2)
-    val h = (p.getOrNull(7)?.toIntOrNull() ?: 1).coerceIn(1, 2)
+    val w = (p.getOrNull(6)?.toIntOrNull() ?: 1).coerceIn(1, 4)
+    val h = (p.getOrNull(7)?.toIntOrNull() ?: 1).coerceIn(1, 4)
     val rot = (p.getOrNull(8)?.toIntOrNull() ?: 0).toFloat()
     val sz = ((p.getOrNull(9)?.toIntOrNull() ?: 100) / 100f).coerceIn(MIN_SZ, MAX_SZ)
     if (p[0].isEmpty()) null else HomeItem(p[0], page, col, row, fx.toFloat(), fy.toFloat(), w, h, rot, sz)
@@ -336,6 +341,7 @@ fun HomePage(
     var drag by remember { mutableStateOf<DragState?>(null) }
     var menu by remember { mutableStateOf<Pair<AppInfo, Rect>?>(null) }
     var menuItem by remember { mutableStateOf<HomeItem?>(null) }
+    var resizeKey by remember { mutableStateOf<String?>(null) }
     var fmenu by remember { mutableStateOf<Pair<HomeItem, Rect>?>(null) }
     // виджеты: зажатый, переносимый, меню и выбор вида часов (пара «часы — виджет на экране»)
     var heldWidget by remember { mutableStateOf<Int?>(null) }
@@ -812,13 +818,34 @@ fun HomePage(
                             val e = eff(item)
                             val r = itemRect(e)
                             val (bw, bh) = baseDp(e)
+                            val spr = if (prefs.animsEnabled && !e.free) 0.68f else 1f
+                            val stiff = if (prefs.animsEnabled && !e.free) 320f else 10000f
+                            val aw by animateDpAsState(bw.dp, spring(spr, stiff), label = "itemW")
+                            val ah by animateDpAsState(bh.dp, spring(spr, stiff), label = "itemH")
+                            val pos by animateIntOffsetAsState(
+                                IntOffset(r.left.roundToInt(), r.top.roundToInt()), spring(spr, stiff), label = "itemPos"
+                            )
+                            var pressed by remember { mutableStateOf(false) }
+                            val squish by animateFloatAsState(
+                                if (pressed && prefs.animsEnabled) .9f else 1f, spring(.5f, 500f), label = "press"
+                            )
                             Box(
                                 Modifier
-                                    .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
-                                    .size(bw.dp, bh.dp)
+                                    .offset { pos }
+                                    .size(aw.coerceAtLeast(1.dp), ah.coerceAtLeast(1.dp))
                                     .hsPush()
                                     .graphicsLayer {
                                         if (e.free) { rotationZ = e.rot; scaleX = e.sz; scaleY = e.sz }
+                                        else { scaleX = squish; scaleY = squish }
+                                    }
+                                    .pointerInput(Unit) {
+                                        // только наблюдаем за пальцем, нажатия и перетаскивание не перехватываем
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                                pressed = ev.changes.any { it.pressed }
+                                            }
+                                        }
                                     }
                                     .then(
                                         if (diy && e.pkg != selected) Modifier.border(1.5.dp, s.primary.copy(alpha = .55f), rc(20))
@@ -1048,12 +1075,59 @@ fun HomePage(
                 (origin.y + r.bottom).roundToInt(),
                 { fmenu = null }
             ) {
+                Text(
+                    "Растянуть пальцем", color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { resizeKey = fi.pkg; fmenu = null }.padding(16.dp)
+                )
                 FolderMenuContent(
                     fi,
                     { w, h -> prefs.homeItems = items.resized(fi.pkg, w, h, cols).compacted().encode() },
                     { prefs.homeItems = items.dissolved(fi, cols).compacted().encode() },
                     { fmenu = null }
                 )
+            }
+        }
+
+        val itemsNow by rememberUpdatedState(items)
+        resizeKey?.let { key ->
+            val it0 = items.firstOrNull { it.pkg == key }
+            if (it0 != null) {
+            val rr = cellRect(it0.page, it0.col, it0.row, it0.w, it0.h)
+            // нажатие мимо заканчивает растягивание
+            Box(Modifier.fillMaxSize().pointerInput(key) { detectTapGestures { resizeKey = null } })
+            Box(
+                Modifier.offset { IntOffset(rr.left.roundToInt(), rr.top.roundToInt()) }
+                    .size((rr.width / dens).dp, (rr.height / dens).dp)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, rc(24))
+            )
+            val half = (22 * dens).roundToInt()
+            Box(
+                Modifier.offset { IntOffset(rr.right.roundToInt() - half, rr.bottom.roundToInt() - half) }
+                    .size(44.dp)
+                    .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
+                    .border(3.dp, Color.White, androidx.compose.foundation.shape.CircleShape)
+                    .pointerInput(key) {
+                        var startW = 1
+                        var startH = 1
+                        var total = Offset.Zero
+                        detectDragGestures(
+                            onDragStart = {
+                                val m = itemsNow.firstOrNull { it.pkg == key }
+                                startW = m?.w ?: 1; startH = m?.h ?: 1; total = Offset.Zero
+                            }
+                        ) { change, d ->
+                            change.consume()
+                            total += d
+                            val m = itemsNow.firstOrNull { it.pkg == key }
+                            if (m != null) {
+                                val cell = cellRect(m.page, 0, 0, 1, 1)
+                                val w = (startW + (total.x / cell.width).roundToInt()).coerceIn(1, minOf(4, cols))
+                                val h = (startH + (total.y / cell.height).roundToInt()).coerceIn(1, 4)
+                                if (w != m.w || h != m.h) prefs.homeItems = itemsNow.resized(key, w, h, cols).compacted().encode()
+                            }
+                        }
+                    }
+            )
             }
         }
 
@@ -1068,6 +1142,10 @@ fun HomePage(
                 // «Убрать с экрана» здесь убирает именно эту копию
                 // в классическом виде (без меню приложений) единственную иконку убрать нельзя: ей больше негде жить, только копию
                 val canRemove = prefs.drawerEnabled || (mi != null && mi.pkg.contains('#'))
+                if (mi != null) Text(
+                    "Растянуть пальцем", color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { resizeKey = mi.pkg; menu = null }.padding(16.dp)
+                )
                 val acts = if (mi == null) menuFor(app) else menuFor(app).filter { it.label != REMOVE_HOME } +
                     (if (canRemove) listOf(MenuAction(Icons.Rounded.Close, REMOVE_HOME, danger = true) {
                         prefs.homeItems = items.filter { it.pkg != mi.pkg }.compacted().encode()

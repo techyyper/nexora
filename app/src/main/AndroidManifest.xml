@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- без этого разрешения Android 9+ молча игнорирует запрос на удаление приложения -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

@@ -123,15 +123,16 @@ fun LauncherTheme(content: @Composable () -> Unit) {
     } else {
         val seed = if (system && Build.VERSION.SDK_INT >= 31) ctx.getColor(android.R.color.system_accent1_500)
         else if (own != null) own or 0xFF000000.toInt()
-        else if (prefs.accent == "lumi") 0xFFFFD66B.toInt() else (Palette[prefs.accent] ?: Palette.getValue("teal")).toInt()
+        else if (prefs.accent == "lumi") 0xFFA77BFF.toInt() else (Palette[prefs.accent] ?: Palette.getValue("teal")).toInt()
         buildScheme(seed, dark, prefs.palette, prefs.contrast / 100.0)
     }
     // Фирменная тема Lumi: тёмно-синий фон и тёплый жёлтый свет
     val lumi = if (prefs.accent == "lumi" && dark) scheme.copy(
-        primary = Color(0xFFFFD66B), onPrimary = Color(0xFF1B1F3B),
-        background = Color(0xFF12152B), surface = Color(0xFF12152B),
-        surfaceContainerLow = Color(0xFF181C36), surfaceContainer = Color(0xFF1B1F3B),
-        surfaceContainerHigh = Color(0xFF252A4A), surfaceContainerHighest = Color(0xFF2E3458)
+        primary = Color(0xFFA77BFF), onPrimary = Color(0xFF12002E),
+        tertiary = Color(0xFFFFD84D),
+        background = Color(0xFF030108), surface = Color(0xFF030108),
+        surfaceContainerLow = Color(0xFF0B0714), surfaceContainer = Color(0xFF120D1F),
+        surfaceContainerHigh = Color(0xFF1B142D), surfaceContainerHighest = Color(0xFF261C3D)
     ) else scheme
     val shapes = Shapes(
         extraSmall = rc(4), small = rc(8), medium = rc(16), large = rc(24), extraLarge = rc(32)
