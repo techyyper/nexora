@@ -9,8 +9,18 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
-      - run: gradle assembleDebug --no-daemon
+      - name: Unzip and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          unzip -q Lumi*.zip -d src
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lumi.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/lumi.p12" >> "$GITHUB_ENV"
+      - run: gradle -p src assembleRelease --no-daemon
+        env:
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: Lumi-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: src/app/build/outputs/apk/release/*.apk 
+          
