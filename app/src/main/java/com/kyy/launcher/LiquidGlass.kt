@@ -56,104 +56,72 @@ fun liquidSupported() = Build.VERSION.SDK_INT >= 33
  * Поверх: тонкая светлая кромка по всему контуру, яркие блики сверху-слева и снизу-справа, мягкий блик сверху.
  */
 private const val LIQUID_AGSL = """
+// Lumi Glass: стекло как выпуклая капля. Из высоты поверхности берётся нормаль,
+// по ней преломляется луч, считаются отражение по Френелю и два блика.
 uniform shader wall;
 uniform float2 size;
 uniform float2 origin;
 uniform float2 off;
 uniform float scl;
 uniform float radius;
-uniform float edge;   // размытие у краёв, 0..1
-uniform float bend;   // деформация (изгиб) объектов у краёв, 0..1
-uniform float fx;     // рефракция: радужная кайма, увеличение, жидкая волна; 0 = выключена
+uniform float edge;
+uniform float bend;
+uniform float fx;
 uniform float bevel;
 uniform float dens;
 uniform float4 tint;
 
-float sdRR(float2 p, float2 hs, float r) {
-    float2 q = abs(p) - hs + float2(r);
-    return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - r;
+float box(float2 p, float2 h, float r) {
+    float2 q = abs(p) - h + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
+float3 bg(float2 s) { return float3(wall.eval((s - off) / scl).rgb); }
 
-float3 W(float2 sp) {
-    return float3(wall.eval((sp - off) / scl).rgb);
-}
-
-float3 B(float2 sp, float rad) {
-    if (rad < 0.5) return W(sp);   // в середине плашки размытия нет: одной выборки достаточно
-    float3 c = W(sp) * 2.0;
-    c += W(sp + float2(rad, 0.0));
-    c += W(sp - float2(rad, 0.0));
-    c += W(sp + float2(0.0, rad));
-    c += W(sp - float2(0.0, rad));
-    return c / 6.0;
+// мягкое размытие: 12 выборок по спирали (золотой угол)
+float3 frost(float2 s, float rad) {
+    float3 sum = bg(s);
+    for (int i = 1; i <= 12; i++) {
+        float a = float(i) * 2.39996;
+        float d = sqrt(float(i) / 12.0) * rad;
+        sum += bg(s + float2(cos(a), sin(a)) * d);
+    }
+    return sum / 13.0;
 }
 
 half4 main(float2 fc) {
-    float2 hs = size * 0.5;
-    float2 p = fc - hs;
-    float rr = min(radius, min(hs.x, hs.y));
-    float sd = sdRR(p, hs, rr);
-    float d = max(-sd, 0.0);
+    float2 h = size * 0.5;
+    float2 p = fc - h;
+    float r = min(radius, min(h.x, h.y));
+    float sd = box(p, h, r);
+    float2 n2 = float2(box(p + float2(1.0, 0.0), h, r) - box(p - float2(1.0, 0.0), h, r),
+                       box(p + float2(0.0, 1.0), h, r) - box(p - float2(0.0, 1.0), h, r));
+    n2 = n2 / max(length(n2), 0.0001);
 
-    float e = 1.0;
-    float2 g = float2(
-        sdRR(p + float2(e, 0.0), hs, rr) - sdRR(p - float2(e, 0.0), hs, rr),
-        sdRR(p + float2(0.0, e), hs, rr) - sdRR(p - float2(0.0, e), hs, rr));
-    float gl = length(g);
-    float2 n = gl > 0.0001 ? g / gl : float2(0.0, -1.0);
+    // четверть окружности: круто у края, плоско в середине
+    float x = clamp(1.0 + sd / bevel, 0.0, 1.0);
+    float z = sqrt(max(1.0 - x * x, 0.03));
+    float3 n = normalize(float3(n2 * x, z));
 
-    // профиль линзы: 1 на кромке, 0 в глубине
-    float t = clamp(1.0 - d / bevel, 0.0, 1.0);
-    float prof = pow(t * t * (3.0 - 2.0 * t), 1.4);
+    float push = bevel * (0.35 + 1.3 * bend + 0.5 * fx);
+    float2 s = origin + fc;
+    float2 bendv = -n.xy * push * x * x;
+    float rad = (2.0 + 9.0 * edge) * dens;
+    float3 col = frost(s + bendv, rad);
+    float disp = 0.14 * fx;
+    col.r = mix(col.r, bg(s + bendv * (1.0 + disp)).r, 0.5 * x);
+    col.b = mix(col.b, bg(s + bendv * (1.0 - disp)).b, 0.5 * x);
 
-    float2 sp = origin + fc;
-    float2 center = origin + hs;
-    // рефракция включена: середина увеличена, внутри плавная жидкая волна
-    sp = center + (sp - center) * (1.0 - 0.30 * fx * (1.0 - prof));
-    float k = 1.0 / dens;
-    float2 w = float2(
-        sin(fc.y * k * 0.034 + sin(fc.x * k * 0.021) * 2.2),
-        cos(fc.x * k * 0.030 + sin(fc.y * k * 0.019) * 2.2));
-    sp += w * fx * 20.0 * dens * (0.5 + 0.5 * (1.0 - prof));
-
-    // изгиб и размытие только у краёв; в глубине картинка без искажений и без размытия
-    float amt = bevel * (0.9 * bend + 0.8 * fx) * prof;
-    float frost = 6.0 * edge * dens * prof;
-    float3 col;
-    if (fx > 0.001 && prof > 0.001) {
-        // радужное расщепление цветов на кромке
-        float dd = fx * (amt * 0.18 + 2.5 * dens * prof);
-        col = float3(
-            B(sp + n * (amt + dd), frost).r,
-            B(sp + n * amt, frost).g,
-            B(sp + n * (amt - dd), frost).b);
-    } else {
-        col = B(sp + n * amt, frost);
-    }
-
-    // насыщенность и контраст только ближе к краю, середина остаётся как есть
-    float l = dot(col, float3(0.299, 0.587, 0.114));
-    float3 graded = mix(float3(l), col, 1.35);
-    graded = (graded - 0.5) * 1.12 + 0.53;
-    col = mix(col, graded, prof * 0.8);
+    float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
+    col = mix(float3(lum), col, 1.25) * 1.04 + 0.025;
     col = mix(col, tint.rgb, tint.a);
 
-    // свет сверху-слева: тонкая кромка по всему контуру, ярче по свету и в противоположном углу
-    float ndl = dot(n, normalize(float2(-0.7, -0.7)));
-    float ln = exp(-d / (1.1 * dens));
-    float wide = exp(-d / (bevel * 0.30));
-    float s1 = pow(max(ndl, 0.0), 2.2);
-    float s2 = pow(max(-ndl, 0.0), 2.2) * 0.7;
-    float rim = ln * (0.35 + 0.9 * (s1 + s2));
-    float glow = (s1 * 0.5 + s2 * 0.35) * wide * 0.28;
-    // тёмный край линзы чуть глубже кромки
-    float dk = (d - bevel * 0.22) / (bevel * 0.12);
-    float inner = exp(-0.5 * dk * dk);
-    col *= 1.0 - 0.28 * inner * (0.5 + 0.5 * max(-ndl, 0.0));
-    float sheen = clamp((0.55 - fc.y / size.y) / 0.55, 0.0, 1.0) * 0.05;
-    col += float3(rim + glow + sheen);
+    float fres = pow(1.0 - n.z, 3.0);
+    float3 l1 = normalize(float3(-0.55, -0.75, 0.40));
+    float3 l2 = normalize(float3(0.55, 0.75, 0.40));
+    float spec = pow(max(dot(n, l1), 0.0), 14.0) + 0.6 * pow(max(dot(n, l2), 0.0), 14.0);
+    float line = 1.0 - smoothstep(0.0, 1.6 * dens, -sd);
+    col += fres * 0.16 + spec * 0.55 + line * (0.14 + 0.35 * abs(dot(n2, l1.xy)));
 
-    // сглаженный внешний край
     float a = clamp(0.5 - sd, 0.0, 1.0);
     return half4(half3(clamp(col, 0.0, 1.0) * a), half(a));
 }

@@ -1,5 +1,6 @@
 package com.kyy.launcher
 
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -810,7 +811,7 @@ fun HomePage(
             userScrollEnabled = drag == null,
             modifier = Modifier.fillMaxSize()
         ) { page ->
-            Box(Modifier.fillMaxSize().pageEffect(pager, page)) {
+            Box(Modifier.fillMaxSize().pageEffect(pager, page).swipeBlur(pager, page)) {
                 items.forEach { item ->
                     val app = byPkg[item.appPkg]
                     if (item.page == page && (app != null || item.isFolder)) {
@@ -1089,12 +1090,18 @@ fun HomePage(
         }
 
         val itemsNow by rememberUpdatedState(items)
-        resizeKey?.let { key ->
-            val it0 = items.firstOrNull { it.pkg == key }
+        val handleKeys = when {
+            !prefs.stretchHandle -> emptyList()
+            EditMode.on -> items.filter { it.page == pager.currentPage && !it.free }.map { it.pkg }
+            else -> listOfNotNull(resizeKey)
+        }
+        handleKeys.forEach { hk -> key(hk) {
+            val itemKey = hk
+            val it0 = items.firstOrNull { it.pkg == itemKey }
             if (it0 != null) {
             val rr = cellRect(it0.page, it0.col, it0.row, it0.w, it0.h)
             // нажатие мимо заканчивает растягивание
-            Box(Modifier.fillMaxSize().pointerInput(key) { detectTapGestures { resizeKey = null } })
+            if (!EditMode.on) Box(Modifier.fillMaxSize().pointerInput(itemKey) { detectTapGestures { resizeKey = null } })
             Box(
                 Modifier.offset { IntOffset(rr.left.roundToInt(), rr.top.roundToInt()) }
                     .size((rr.width / dens).dp, (rr.height / dens).dp)
@@ -1106,30 +1113,30 @@ fun HomePage(
                     .size(44.dp)
                     .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
                     .border(3.dp, Color.White, androidx.compose.foundation.shape.CircleShape)
-                    .pointerInput(key) {
+                    .pointerInput(itemKey) {
                         var startW = 1
                         var startH = 1
                         var total = Offset.Zero
                         detectDragGestures(
                             onDragStart = {
-                                val m = itemsNow.firstOrNull { it.pkg == key }
+                                val m = itemsNow.firstOrNull { it.pkg == itemKey }
                                 startW = m?.w ?: 1; startH = m?.h ?: 1; total = Offset.Zero
                             }
                         ) { change, d ->
                             change.consume()
                             total += d
-                            val m = itemsNow.firstOrNull { it.pkg == key }
+                            val m = itemsNow.firstOrNull { it.pkg == itemKey }
                             if (m != null) {
                                 val cell = cellRect(m.page, 0, 0, 1, 1)
                                 val w = (startW + (total.x / cell.width).roundToInt()).coerceIn(1, minOf(4, cols))
                                 val h = (startH + (total.y / cell.height).roundToInt()).coerceIn(1, 4)
-                                if (w != m.w || h != m.h) prefs.homeItems = itemsNow.resized(key, w, h, cols).compacted().encode()
+                                if (w != m.w || h != m.h) prefs.homeItems = itemsNow.resized(itemKey, w, h, cols).compacted().encode()
                             }
                         }
                     }
             )
             }
-        }
+        } }
 
         menu?.let { (app, r) ->
             FloatingMenu(
@@ -1142,7 +1149,7 @@ fun HomePage(
                 // «Убрать с экрана» здесь убирает именно эту копию
                 // в классическом виде (без меню приложений) единственную иконку убрать нельзя: ей больше негде жить, только копию
                 val canRemove = prefs.drawerEnabled || (mi != null && mi.pkg.contains('#'))
-                if (mi != null) Text(
+                if (mi != null && prefs.stretchHandle) Text(
                     "Растянуть пальцем", color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().clickable { resizeKey = mi.pkg; menu = null }.padding(16.dp)
                 )
@@ -1179,3 +1186,12 @@ private fun DiyHandle(pos: Offset, dens: Float, content: @Composable () -> Unit)
         contentAlignment = Alignment.Center
     ) { content() }
 }
+
+/** Размытие страниц во время листания (Android 12+). */
+private fun Modifier.swipeBlur(pager: androidx.compose.foundation.pager.PagerState, page: Int): Modifier =
+    if (android.os.Build.VERSION.SDK_INT < 31 || !prefs.swipeBlur) this else graphicsLayer {
+        val away = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+        val r = away * 24f * density
+        renderEffect = if (r < 1f) null
+        else android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.DECAL).asComposeRenderEffect()
+    }

@@ -181,20 +181,16 @@ fun SettingsGroup(build: GroupBuilder.() -> Unit) {
     val g = GroupBuilder().apply(build)
     val k = prefs.corner / 100f
     val big = (28 * k).dp
-    // Lumi: каждая строка — отдельная плитка с тонкой светлой кромкой
-    val glass = glassUi()
     val shape = RoundedCornerShape(big)
-    CompositionLocalProvider(LocalContentColor provides s.onSurface) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF1B1B1F))) {
             for (i in 0 until g.count) {
                 val r = g.rowAt(i)
                 val oc = r.onClick
                 Column(
-                    Modifier.fillMaxWidth().clip(shape)
-                        .background(if (glass) Color.White.copy(alpha = .09f) else s.surfaceContainer)
-                        .border(1.dp, Brush.verticalGradient(listOf(s.primary.copy(alpha = .45f), Color.White.copy(alpha = .06f))), shape)
+                    Modifier.fillMaxWidth()
                         .then(if (oc != null) Modifier.clickable(onClick = oc) else Modifier)
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
                 ) { r.content(this) }
             }
         }
@@ -516,8 +512,7 @@ private fun pageTitle(p: String) = when (p) {
 fun SettingsScreen(a: SettingsActivity) {
     var page by rememberSaveable { mutableStateOf("main") }
     BackHandler(page != "main") { page = "main" }
-    Surface(Modifier.fillMaxSize(), color = if (glassUi()) Color.Transparent else MaterialTheme.colorScheme.background) {
-        if (glassUi()) GlassBackdrop(Modifier.fillMaxSize(), dim = .5f)
+    Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -622,62 +617,39 @@ fun MainPage(a: SettingsActivity, go: (String) -> Unit) {
         )
     }
 
-    // Четыре крупные карточки вместо длинного списка
-    val cards = listOf("Вид" to Icons.Rounded.Create, "Значки" to Icons.Rounded.Star,
-        "Рабочий стол" to Icons.Rounded.Home, "Ещё" to Icons.Rounded.Menu)
-    cards.chunked(2).forEach { row ->
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { (name, icon) ->
-                val on = open == name
-                Column(
-                    Modifier.weight(1f).height(108.dp).clip(rc(28))
-                        .background(if (on) s.primary else s.surfaceContainerHigh)
-                        .clickable { open = if (on) "" else name }.padding(18.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Icon(icon, null, tint = if (on) s.onPrimary else s.primary)
-                    Text(name, fontWeight = FontWeight.Bold, color = if (on) s.onPrimary else s.onSurface)
-                }
-            }
-        }
+    Section("Персонализация")
+    SettingsGroup {
+        nav(Icons.Rounded.Create, null, "circle", 1, "Обои и цвета", "Тема, акцент, палитра") { go("colors") }
+        nav(Icons.Rounded.Home, null, "circle", 0, "Главный экран", "Сетка и страницы") { go("home") }
+        nav(null, "◇", "circle", 0, "Внешний вид", "Жидкое стекло") { go("glass") }
+        nav(Icons.Rounded.Star, null, "circle", 2, "Значки", "Форма, цвет, размер") { go("icons") }
+        nav(Icons.Rounded.PlayArrow, null, "circle", 1, "Анимация приложения", "Запуск и переходы") { go("anim") }
+        nav(null, "Aa", "circle", 0, "Шрифт", "Гарнитура и жирность") { go("fonts") }
     }
-
-    Column(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .8f, stiffness = 380f))) {
-    if (open.isNotEmpty()) {
-        Section(open)
-        SettingsGroup {
-            when (open) {
-                "Вид" -> {
-                    nav(Icons.Rounded.Create, null, "circle", 0, "Цвета и тема", "Режим, акцент, палитра") { go("colors") }
-                    nav(null, "Aa", "circle", 1, "Шрифты", "Гарнитура и жирность") { go("fonts") }
-                    nav(null, "◇", "circle", 2, "Стекло", "Material или Liquid Glass") { go("glass") }
-                    nav(Icons.Rounded.PlayArrow, null, "circle", 0, "Анимации", "Запуск и разблокировка") { go("anim") }
-                }
-                "Значки" -> {
-                    nav(Icons.Rounded.Star, null, "circle", 0, "Иконки", "Форма, цвет, размер, подписи") { go("icons") }
-                }
-                "Рабочий стол" -> {
-                    nav(Icons.Rounded.Home, null, "circle", 0, "Главный экран", "Сетка, страницы") { go("home") }
-                    nav(null, "Д", "circle", 1, "Док", "Размер, фон, скругление") { go("dock") }
-                    nav(Icons.Rounded.Menu, null, "circle", 2, "Меню приложений", "Включение и колонки") { go("drawer") }
-                    nav(Icons.Rounded.Search, null, "circle", 0, "Поиск", "Строка поиска") { go("search") }
-                    nav(Icons.Rounded.Lock, null, "circle", 1, "Экран блокировки", "Часы и кнопки") { go("lock") }
-                }
-                else -> {
-                    action(if (pinOn) "Отключить пин-код" else "Включить пин-код", "Защищает настройки лаунчера") {
-                        if (pinOn) { Pin.clear(a); pinOn = false } else pinSetup = true
-                    }
-                    nav(null, "П", "circle", 0, "Копии и сброс", "Профили, экспорт, импорт") { go("profiles") }
-                    action("Пройти заставку заново", "Приветствие и выбор приложений") {
-                        prefs.welcomeDone = false
-                        try { a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-                    }
-                    nav(null, "L", "circle", 1, "О лаунчере", "Версия, автор") { go("about") }
-                }
-            }
-        }
+    Section("Элементы управления")
+    SettingsGroup {
+        nav(null, "Д", "circle", 0, "Док", "Размер и фон") { go("dock") }
+        nav(Icons.Rounded.Menu, null, "circle", 2, "Меню приложений", "Колонки и категории") { go("drawer") }
+        nav(Icons.Rounded.Search, null, "circle", 0, "Поиск", "Строка поиска") { go("search") }
+        nav(Icons.Rounded.Lock, null, "circle", 1, "Экран блокировки", "Часы и кнопки") { go("lock") }
+        toggle("Экран блокировки", prefs.lockEnabled) { prefs.lockEnabled = it }
+        toggle("Пин-код на экране блокировки", prefs.lockPassword, if (pinOn) null else "Сначала включите пин-код") { prefs.lockPassword = it }
+        toggle("Режим редактирования", prefs.editBar, "Долгое нажатие на пустое место") { prefs.editBar = it }
+        toggle("Растягивание пальцем", prefs.stretchHandle, "Кружок в углу значка") { prefs.stretchHandle = it }
+        toggle("Док по числу приложений", prefs.dockFit) { prefs.dockFit = it }
+        toggle("Размытие при листании", prefs.swipeBlur) { prefs.swipeBlur = it }
     }
+    Section("Управление")
+    SettingsGroup {
+        action(if (pinOn) "Отключить пин-код" else "Включить пин-код", "Пароль и отпечаток") {
+            if (pinOn) { Pin.clear(a); pinOn = false; prefs.lockPassword = false } else pinSetup = true
+        }
+        nav(null, "П", "circle", 2, "Копии и сброс", "Резервное копирование") { go("profiles") }
+        action("Пройти заставку заново", "Приветствие и выбор приложений") {
+            prefs.welcomeDone = false
+            try { a.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
+        nav(null, "L", "circle", 1, "О лаунчере", "Версия и авторы") { go("about") }
     }
 
     Text(

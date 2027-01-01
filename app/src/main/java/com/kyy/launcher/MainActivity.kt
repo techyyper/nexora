@@ -720,7 +720,7 @@ fun Home(a: MainActivity) {
     LaunchedEffect(a.goHome.intValue) {
         // вернулись из приложения, открытого из меню приложений, — остаёмся в меню; обычный жест «домой» меню закрывает
         drawer = drawer && launches.any { it.fromDrawer }
-        popup = null; picker = false; wallpapers = false; diy = false
+        popup = null; picker = false; wallpapers = false; diy = false; EditMode.on = false
         // вернулись из приложения, открытого из папки, — папка остаётся открытой; обычный жест «домой» папку закрывает
         if (launches.none { it.fromFolder }) openFolder = null
         if (a.editWidget.intValue != NO_WIDGET) { a.editWidget.intValue = NO_WIDGET; a.saveRects() }
@@ -927,7 +927,7 @@ fun Home(a: MainActivity) {
                         if (back < 1f) { scaleX *= back; scaleY *= back }
                     }
                     .homeGestures(
-                        onLong = { if (a.editWidget.intValue == NO_WIDGET && !a.widgetHeld) popup = it },
+                        onLong = { if (a.editWidget.intValue == NO_WIDGET && !a.widgetHeld) { if (prefs.editBar) EditMode.on = true else popup = it } },
                         onUp = { if (a.editWidget.intValue == NO_WIDGET && !diy && prefs.drawerEnabled) drawer = true },
                         onPinch = { if (a.editWidget.intValue == NO_WIDGET) popup = Offset(-1f, -1f) }
                     )
@@ -939,8 +939,11 @@ fun Home(a: MainActivity) {
                     .systemBarsPadding()
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { HomePage(a, apps, menuFor, diy, { openFolder = it }) { diy = false } }
-                if (dock.isNotEmpty()) DockRow(dock, menuFor)
-                if (prefs.showSearch) QsbWidget(a)
+                if (EditMode.on) Spacer(Modifier.height(96.dp))
+                else {
+                    if (dock.isNotEmpty()) DockRow(dock, menuFor)
+                    if (prefs.showSearch) QsbWidget(a)
+                }
                 Spacer(Modifier.height(6.dp))
             }
 
@@ -987,6 +990,9 @@ fun Home(a: MainActivity) {
                 )
             }
 
+            if (EditMode.on && !drawer) EditOverlay(
+                { wallpapers = true }, { a.openSettings() }, { picker = true }, { a.openSettings() }
+            )
             popup?.let { p ->
                 val screenW = a.resources.displayMetrics.widthPixels
                 val screenH = a.resources.displayMetrics.heightPixels

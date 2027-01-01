@@ -921,7 +921,14 @@ fun LockScreen(onUnlock: () -> Unit) {
     val off = remember { Animatable(0f) }
     var unlocked by remember { mutableStateOf(false) }
     val thr = with(LocalDensity.current) { 120.dp.toPx() }
-    val fire = { if (!unlocked) { unlocked = true; onUnlock() } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var askPin by remember { mutableStateOf(false) }
+    val fire = {
+        if (!unlocked) {
+            if (prefs.lockPassword && Pin.isSet(ctx)) askPin = true
+            else { unlocked = true; onUnlock() }
+        }
+    }
     Box(
         Modifier.fillMaxSize()
             .pointerInput(thr) {
@@ -948,6 +955,10 @@ fun LockScreen(onUnlock: () -> Unit) {
             },
             interactive = true, onUnlock = { fire() }
         )
+        if (askPin) {
+            LaunchedEffect(Unit) { off.snapTo(0f) }
+            PinPad("Введите пин-код", create = false) { askPin = false; unlocked = true; onUnlock() }
+        }
     }
 }
 

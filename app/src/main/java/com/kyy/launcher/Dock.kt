@@ -1,5 +1,6 @@
 package com.kyy.launcher
 
+import androidx.compose.animation.animateContentSize
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -55,7 +56,11 @@ fun DockRow(dock: List<AppInfo>, menuFor: (AppInfo) -> List<MenuAction>) {
     val wall = if (prefs.dockBg && (prefs.dockGlass || glassUi()) && liquidSupported()) remember(resumeV) { WallSnap.get(ctx, resumeV) } else null
     Box(
         Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
-            .wrapContentWidth(Alignment.CenterHorizontally).fillMaxWidth(prefs.dockWidth.coerceIn(40, 100) / 100f)
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .then(
+                if (prefs.dockFit) Modifier.animateContentSize().width((dock.size * (prefs.dockSize + 26) + 20).dp)
+                else Modifier.fillMaxWidth(prefs.dockWidth.coerceIn(40, 100) / 100f)
+            )
             .onGloballyPositioned { plate = it.boundsInWindow() }
             .then(
                 if (prefs.dockBg && wall == null) Modifier.background(plateColor, dockShape)
