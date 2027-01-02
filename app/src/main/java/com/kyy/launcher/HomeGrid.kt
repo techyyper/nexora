@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.kyy.launcher
 
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -1188,6 +1190,7 @@ private fun DiyHandle(pos: Offset, dens: Float, content: @Composable () -> Unit)
 }
 
 /** Размытие страниц во время листания (Android 12+). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Modifier.swipeBlur(pager: androidx.compose.foundation.pager.PagerState, page: Int): Modifier =
     if (android.os.Build.VERSION.SDK_INT < 31 || !prefs.swipeBlur) this else graphicsLayer {
         val away = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
